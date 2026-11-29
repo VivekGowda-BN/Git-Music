@@ -20,8 +20,7 @@ try{
   await page.evaluate(()=>localStorage.setItem('swarhub:guest',JSON.stringify({
     projects:[],
     applications:[],
-    artist:{name:'Mira Sen',bio:'',gear:'',photo:''},
-    mixes:{}
+    artist:{name:'Mira Sen',bio:'',gear:'',photo:''}
   })));
   await page.reload();
   await page.getByRole('heading',{name:/Version control/}).waitFor();

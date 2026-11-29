@@ -36,7 +36,7 @@ async function publish(owner, id, row, payload, signal) {
   if (error) throw error;
 }
 
-async function mergeProject(owner, local, mix, row, signal) {
+async function mergeProject(owner, local, row, signal) {
   const saved = row?.payload;
   const takes = new Map(saved?.takes.map(t=>[t.id,t]));
   for (const take of local.takes) {
@@ -51,14 +51,13 @@ async function mergeProject(owner, local, mix, row, signal) {
     title:saved?.title ?? local.title,
     is_public:visible,
     takes:[...takes.values()],
-    mix:mix && (!saved?.mix || mix.at > saved.mix.at) ? mix : saved?.mix ?? null,
+    mix:saved?.mix ?? null,
   };
 }
 
 export async function syncRecordings(owner, library, signal) {
   const rows = await readRows(owner,signal);
   const deletions = new Set(library.pendingDeletes);
-  const mixes = {...library.mixes};
   const projects = [];
   const errors = [];
   const localById = new Map(library.projects.map(p=>[p.id,p]));
@@ -73,7 +72,6 @@ export async function syncRecordings(owner, library, signal) {
         if (row?.payload !== null) await publish(owner,id,row,null,signal);
         await removeProjectAudio(owner,id,signal);
         deletions.delete(id);
-        delete mixes[id];
         continue;
       }
       if (row?.payload === null) {
@@ -88,23 +86,23 @@ export async function syncRecordings(owner, library, signal) {
             takes:fresh.map(t=>({...t,parent:keptIds.has(t.parent)?t.parent:null}))});
           ids.add(recoveredId);
         }
-        delete mixes[id]; continue;
+        continue;
       }
-      const payload = local ? await mergeProject(owner,local,mixes[id],row,signal) : row.payload;
+      const payload = local ? await mergeProject(owner,local,row,signal) : row.payload;
       // Postgres jsonb does not retain property order. Compare editable fields and
       // the number of immutable takes rather than serializing the whole project.
       if (!row || row.payload.takes.length !== payload.takes.length ||
           row.payload.is_public !== payload.is_public || row.payload.mix?.at !== payload.mix?.at) {
         await publish(owner,id,row,payload,signal);
       }
-      const {mix,...project} = payload;
+      const project = {...payload};
+      delete project.mix;
       projects.push({...project,id,syncedVisibility:project.is_public});
-      if (mix) mixes[id]=mix;
     } catch (error) {
       signal.throwIfAborted();
       if (local) projects.push(local);
       errors.push(error.message || 'Recording sync failed.');
     }
   }
-  return {library:{...library,projects,mixes,pendingDeletes:[...deletions]},error:errors[0]};
+  return {library:{...library,projects,pendingDeletes:[...deletions]},error:errors[0]};
 }

@@ -10,6 +10,12 @@ process.env.VITE_SUPABASE_PUBLISHABLE_KEY='fixture';
 process.env.VITE_AUTH_PROVIDER='supabase';
 const server=await createServer({root:fileURLToPath(new URL('../',import.meta.url)),logLevel:'error',server:{host:'127.0.0.1',port:0,hmr:false}});
 const rows=new Map(),objects=new Map();
+let reads=0;
+const until=async(check,message)=>{
+  const end=Date.now()+60000;
+  while(Date.now()<end){if(await check())return;await new Promise(resolve=>setTimeout(resolve,250));}
+  throw Error(message);
+};
 let browser;
 try {
   await server.listen();
@@ -27,6 +33,7 @@ try {
       assert.equal(ownerToken,`Bearer token-${owner}`);
       if(url.pathname==='/rest/v1/recording_projects'){
         if(req.method()==='GET'){
+          reads++;
           assert.equal(url.searchParams.get('user_id'),`eq.${owner}`);
           return route.fulfill({json:[...rows.values()].filter(row=>row.user_id===owner)});
         }
@@ -65,7 +72,7 @@ try {
   }
   const owner='59b2464a-a9df-4045-955a-848a3cd21cc4';
   const first=await device(owner);
-  await first.getByText('Recordings synced to your account.').waitFor();
+  await until(()=>reads>0,'the first account sync never started');
   // Existing browser-only recording, including a second upload chunk and a highlight.
   await first.evaluate(async owner=>{
     const {media,loadLibrary}=await import('/src/studio/library.js');
@@ -76,8 +83,7 @@ try {
     localStorage.setItem(`swarhub:${scope}`,JSON.stringify(library));
   },owner);
   await first.reload();
-  await first.getByText('Recordings synced to your account.').waitFor();
-  assert.equal(objects.size,2);
+  await until(()=>objects.size===2,'the take was not uploaded in two chunks');
   const second=await device(owner);
   await second.getByRole('heading',{name:'Chrome recording'}).waitFor();
   const restored=await second.evaluate(async owner=>{
@@ -88,16 +94,14 @@ try {
   },owner);
   assert.deepEqual(restored,['audio/webm',4*1024*1024+2,123,'hook']);
   const other=await device('28294d56-cced-4706-8a45-97ef911ac09c');
-  await other.getByText('Recordings synced to your account.').waitFor();
+  await other.getByRole('heading',{name:'No recordings yet'}).waitFor();
   assert.equal(await other.getByRole('heading',{name:'Chrome recording'}).count(),0);
   await second.getByRole('heading',{name:'Chrome recording'}).click();
   await second.getByText('Project settings').click();
   await second.getByRole('button',{name:'Delete project'}).click();
   await second.getByRole('button',{name:'Delete permanently'}).click();
-  await second.getByText('Recordings synced to your account.').waitFor();
-  assert.equal(objects.size,0);
+  await until(()=>objects.size===0&&rows.get(`${owner}/project`)?.payload===null,'the delete did not reach the database and bucket');
   await first.reload();
-  await first.getByText('Recordings synced to your account.').waitFor();
   await first.getByRole('heading',{name:'No recordings yet'}).waitFor();
   console.log('PASS existing recording synced across isolated browsers, original and highlight restored, separate account empty, deletion propagated');
 } finally {

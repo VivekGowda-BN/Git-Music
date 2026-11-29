@@ -59,7 +59,7 @@ try{
   await page.goto('/');
   await page.evaluate(()=>localStorage.setItem('swarhub:guest',JSON.stringify({
     projects:[{id:'guest-idea',title:'Guest Idea',is_public:false,takes:[{id:'guest-take',name:'First idea',created:new Date().toISOString()}]}],
-    applications:[],artist:{name:'',bio:'',gear:''},mixes:{}
+    applications:[],artist:{name:'',bio:'',gear:''}
   })));
   await page.getByRole('link',{name:'Sign up',exact:true}).click();
   await page.getByLabel('Artist name').fill('Session Artist');

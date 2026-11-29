@@ -12,27 +12,22 @@ export async function removeMedia(key) {
     tx.oncomplete=()=>{db.close();resolve();};tx.onabort=()=>{db.close();reject(tx.error);};});
 }
 export function loadLibrary(scope) {
-  const empty = {projects:[],applications:[],artist:{name:'',bio:'',gear:'',photo:''},mixes:{}};
+  const empty = {projects:[],applications:[],artist:{name:'',bio:'',gear:'',photo:''}};
   try {
     const saved=JSON.parse(localStorage.getItem(`swarhub:${scope}`));
     if(saved&&Array.isArray(saved.projects)){
-      const mixes = {...saved.mixes};
       const projects = saved.projects.flatMap(project => {
         if (!project.demo) return [project];
         // Users could record real branches under the old starter projects.
         const recorded = project.takes.filter(t => !(t.part && t.created === 'Studio demo'));
         const ids = new Set(recorded.map(t => t.id));
-        const mix = mixes[project.id];
-        if (mix) {
-          const remaining = mix.ids.filter(id => ids.has(id));
-          if (remaining.length) mixes[project.id] = {...mix, ids:remaining};
-          else delete mixes[project.id];
-        }
         if (!recorded.length) return [];
         const takes = recorded.map(t => t.parent && !ids.has(t.parent) ? {...t,parent:null} : t);
         return [{...project,demo:false,takes}];
       });
-      return {...empty,...saved,projects,mixes};
+      // Mix selections were retired with the save-mix control; drop any legacy copy.
+      delete saved.mixes;
+      return {...empty,...saved,projects};
     }
   } catch { /* New workspace */ }
   return empty;

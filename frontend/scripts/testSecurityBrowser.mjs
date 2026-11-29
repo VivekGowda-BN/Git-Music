@@ -67,8 +67,7 @@ try {
     localStorage.setItem(`swarhub:supabase-${id}`, JSON.stringify({
       projects: [{ id: 'alice-secret', title: 'Secret Song', is_public: false, takes: [{ id: 'alice-take', name: 'Take', created: new Date().toISOString() }] }],
       applications: [],
-      artist: { name: 'Alice', bio: '', gear: '', photo: '' },
-      mixes: {}
+      artist: { name: 'Alice', bio: '', gear: '', photo: '' }
     }));
   }, people['alice@example.test'].id);
   await page.reload();

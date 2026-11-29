@@ -1,6 +1,6 @@
 # SwarHub
 
-**SwarHub is a browser-based recording studio for musicians who want to keep every version of a song.** Record a guitar riff, try a different chorus on a branch, then play the takes side by side to choose a master mix. The original recording stays in the project.
+**SwarHub is a browser-based recording studio for musicians who want to keep every version of a song.** Record a guitar riff, try a different chorus on a branch, then play both back with a scrub bar and volume control. The original recording stays in the project.
 
 **Live app:** [swarhub.vercel.app](https://swarhub.vercel.app)
 
@@ -10,8 +10,8 @@
 
 | Room | What you can do |
 | --- | --- |
-| Capture | Record a take with your microphone or import an audio file and listen back to a suggested excerpt. |
-| Dashboard | Explore a project's take history, compare branches, and choose a master mix. |
+| Capture | Record a take on the black recorder stage with your microphone, or import an audio file, and listen back to a suggested excerpt. |
+| Dashboard | Explore a project's take history, compare branches, and play any take or layered mix with a seek bar, elapsed time, and volume control. |
 | Feed | Browse sample posts and open music calls. Your workspace shows the photo saved in Profile. The red note at the bottom marks the feed as a preview; live community posts are coming soon. |
 | Opportunities | Filter manually curated gigs, jams, band openings, collaborations, and castings. Each card opens the original listing. |
 
@@ -21,7 +21,7 @@
 | --- | --- | --- |
 | Studio | ![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB) ![React Router](https://img.shields.io/badge/React_Router-302D2D?logo=reactrouter&logoColor=F47A7E) ![Vite](https://img.shields.io/badge/Vite-483682?logo=vite&logoColor=white) | Render the studio, navigate between rooms, and build the frontend. |
 | Interface | ![CSS](https://img.shields.io/badge/CSS-663399?logo=css&logoColor=white) ![Framer Motion](https://img.shields.io/badge/Framer_Motion-332C42?logo=framer&logoColor=white) ![Lucide](https://img.shields.io/badge/Lucide-823C34?logo=lucide&logoColor=white) | Style the responsive layouts, animate the cards, and draw the controls. |
-| Audio & storage | 🎙️ Web Audio API · IndexedDB · localStorage · Supabase Storage | Analyse recordings on-device, cache audio in IndexedDB, keep take history and mix selections in localStorage, and sync signed-in projects to Supabase Storage. |
+| Audio & storage | 🎙️ Web Audio API · IndexedDB · localStorage · Supabase Storage | Analyse recordings on-device, cache audio in IndexedDB, keep take history in localStorage, and sync signed-in projects to Supabase Storage. |
 | Accounts & database | ![Supabase](https://img.shields.io/badge/Supabase-1C1C1C?logo=supabase&logoColor=3ECF8E) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-316192?logo=postgresql&logoColor=white) | Supabase Auth creates email-and-password accounts, confirms addresses, and stores sessions in Postgres. Each artist gets a private workspace that follows the account across browsers. |
 | Legacy account API (optional) | ![Node.js](https://img.shields.io/badge/Node.js-345934?logo=nodedotjs&logoColor=white) ![Express](https://img.shields.io/badge/Express-333333?logo=express&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-164B69?logo=sqlite&logoColor=white) | The original JWT + SQLite accounts, projects, and audio versions. Kept for existing deployments behind `VITE_AUTH_PROVIDER=legacy`. |
 
@@ -39,7 +39,8 @@ frontend/
         ├── Studio.jsx        Routes, navigation, and shared workspace
         ├── Home.jsx          Home hero and listening desk
         ├── Capture.jsx       Microphone recording and file import
-        ├── Dashboard.jsx     Project history, branches, and master mixes
+        ├── Dashboard.jsx     Project history, branches, and the take player
+        ├── Player.jsx        Seek bar, elapsed time, volume, mute and layered playback
         ├── Auth.jsx          Email signup, confirmation and login
         ├── Feed.jsx          Demo community feed
         ├── Portfolio.jsx     Artist profile, photo upload, and Opportunities page
@@ -118,7 +119,7 @@ Run [`supabase/migrations/202611280001_recording_sync.sql`](supabase/migrations/
 - The private `recording-audio` bucket, limited to 4 MB per stored object.
 - Row-level security on the table and bucket, scoped to `auth.uid()`. Uploads are also blocked under a project that has been deleted.
 
-Until this migration runs, the Dashboard says cloud storage is not set up and keeps recordings on the device.
+Until this migration runs, the workspace shows a warning and keeps recordings on the device.
 
 ### 3. Allow the callback URLs
 
@@ -150,15 +151,19 @@ The reset link only works on an origin listed in the Supabase redirect URLs, so 
 1. When a recording stops, the save dialog opens immediately so the take can be named while analysis runs in the background.
 2. Saving stores the original and its suggested highlight locally. The project then syncs in the background: metadata goes to `recording_projects`, and audio is split into 4 MB parts in the private bucket.
 3. The next browser to sign in with that account downloads the parts, caches them in IndexedDB, and plays them without another network request. Uploads reuse the existing local file instead of storing a second copy.
-4. Sync runs on sign-in, when the browser comes back online or into focus, after project or mix changes, and every 60 seconds. The Dashboard shows whether recordings are synced and offers **Sync now**.
+4. Sync runs automatically on sign-in, when the browser comes back online or into focus, after project changes, and every 60 seconds. There is no manual sync button: saving a take or editing a project queues the next pass.
 5. Updates use the per-project `revision` as a compare-and-swap, so two browsers cannot silently overwrite each other's branches. Deletions are tombstones; an offline browser cannot bring a deleted project back, and unpublished takes recorded offline are kept under a “recovered” project instead.
-6. If cloud storage is unavailable, the Dashboard says so and keeps the takes on that device. Nothing is lost by staying offline.
+6. If cloud storage is unavailable, the workspace shows a warning and keeps the takes on that device. Nothing is lost by staying offline.
 
 ### Guest recordings
 
 Work recorded before signing in is stored under the browser's guest workspace. The first account that signs in on that browser receives a copy, so the Dashboard is not empty after signup; the guest shelf stays available after sign-out. The copy uploads on the next sync. On a shared computer, clear the site's data before handing it to someone else.
 
 Recordings made on an older localhost workspace are not migrated automatically. Open that workspace while signed in to the same account so they upload.
+
+### Playback
+
+Selecting a take and choosing **Play full take** opens a transport under the take details: play/pause, elapsed time, a draggable seek bar, volume with mute, and a stop button. **Play layers** uses the same transport for the takes ticked in the layer mixer, and each layer is level-matched so a stack does not clip. Playback reads the cached IndexedDB copy when the audio was recorded on this browser, or the Supabase download on another device.
 
 ### Profile photo
 
@@ -174,7 +179,7 @@ Production address: [swarhub.vercel.app](https://swarhub.vercel.app).
 
 - Deploy `frontend/` as a Vite application (`npm run build`, output `dist`). For a Git import, select `frontend` as the Root Directory. The optional Express/SQLite server is separate.
 - Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the Vercel **Production** environment before building. Redeploy after changing them.
-- In Supabase **Authentication → URL Configuration**, set the Site URL to `https://swarhub.vercel.app` and allow `https://swarhub.vercel.app/auth/callback` for email confirmation.
+- In Supabase **Authentication → URL Configuration**, set the Site URL to `https://swarhub.vercel.app` and allow `https://swarhub.vercel.app/auth/callback` and `https://swarhub.vercel.app/reset-password` for confirmation and password recovery.
 - [`frontend/vercel.json`](frontend/vercel.json) serves the app on direct visits to routes such as `/feed` and `/auth/callback`, sets the production security headers, and caches `/art/*` for a day with a week of stale-while-revalidate.
 - Listing and project covers are WebP files at 480–640 px. The first three Dashboard covers load eagerly; the rest load lazily.
 
@@ -190,6 +195,7 @@ Accounts created against the Express backend are not copied into Supabase. Keep 
 - **Uploads.** Audio only (extension and MIME), 25 MB default cap, one file per request, random UUID filenames, `nosniff` on `/audio`. HTML, SVG, and executables are rejected so the static audio route cannot serve active content.
 - **Secrets.** `frontend/.env` and every other `.env*` file are gitignored; only `.env.example` with placeholders is tracked. The publishable key is designed to ship in the browser. The `service_role`/secret key and database password must stay in the Supabase or host dashboard. `node frontend/scripts/testSecrets.mjs` fails if a tracked file contains a local credential value, a JWT, a private key, or a password-bearing database URL.
 - **Browser hardening.** `frontend/public/_headers` adds CSP, `X-Frame-Options`, `nosniff`, a strict referrer policy, and a permissions policy on hosts that read it (Netlify, Cloudflare Pages). `frontend/vercel.json` sends the same headers in production. Stored text is rendered by React, and profile links accept only `http:`/`https:`. Profile photos are re-encoded in a canvas before they are stored, and only validated `data:image/…` values reach an `<img>`.
+- **Dependencies.** `npm audit` reports no vulnerabilities in `frontend/` or `backend/`. The legacy API runs `sqlite3` 6 and pins `qs` 6.16.2 through an override so Express does not pull the older advisory-affected copy. Run `npm audit` in both folders after dependency changes.
 
 Residual risks to know about:
 
@@ -204,7 +210,7 @@ Residual risks to know about:
 
 - Run `npm run lint` and `npm run build` in `frontend/`.
 - Run the analysis tests with `node --test src/__tests__/musicFeatures.test.js src/__tests__/signalProfile.test.js` in `frontend/`.
-- Browser suites run from the repository root: `node frontend/scripts/testAuthBrowser.mjs`, `node frontend/scripts/testCaptureBrowser.mjs`, and `node frontend/scripts/testProjectControls.mjs`. They use local Chrome; the auth suite mocks Supabase's endpoints and needs no keys, and covers signup, confirmation, password login, forgot-password, and the reset form.
+- Browser suites run from the repository root: `node frontend/scripts/testAuthBrowser.mjs`, `node frontend/scripts/testCaptureBrowser.mjs`, `node frontend/scripts/testPlayer.mjs`, and `node frontend/scripts/testProjectControls.mjs`. They use local Chrome; the auth suite mocks Supabase's endpoints and needs no keys, and covers signup, confirmation, password login, forgot-password, and the reset form. The player suite checks the seek bar, elapsed time, pause and resume, volume, mute, layered playback, and an IndexedDB-backed take under React StrictMode.
 - Security suites: `node frontend/scripts/testSecurityBrowser.mjs` (URL tampering, cross-account isolation, stored XSS), `node frontend/scripts/testProfilePhoto.mjs` (upload, crop, rejection, removal), `node frontend/scripts/testSecrets.mjs` (no tracked credentials), and `npm test` in `backend/` (API authorization, CORS, rate limits, upload filtering).
 - `node frontend/scripts/testBranding.mjs` checks the transparent 512 × 512 brand mark in the header, auth card, and favicon.
 - `node frontend/scripts/testRecordingSync.mjs` uses a simulated Supabase API to prove an existing recording reaches a second isolated browser, another account stays empty, chunked audio is restored, and a deletion propagates.
@@ -218,7 +224,7 @@ Residual risks to know about:
 **Built**
 
 - [x] Record or import audio, estimate tempo and key, and audition a short excerpt.
-- [x] Branch takes, play layers together, and save a master selection without overwriting the originals.
+- [x] Branch takes, play layers together, and scrub through any take with a volume control without overwriting the originals.
 - [x] Browse a sample community feed, edit a local artist profile, and feature projects.
 - [x] Filter curated opportunities and open the original postings.
 - [x] Create an account, confirm the email, log in, and sign out with Supabase Auth.

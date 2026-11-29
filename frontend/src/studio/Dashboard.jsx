@@ -1,9 +1,10 @@
 import {useEffect,useRef,useState} from 'react';
 import {Link,useNavigate,useOutletContext,useSearchParams} from 'react-router-dom';
-import { ArrowLeft,ArrowUpRight,Check,Compass,GitBranch,GitMerge,Headphones,History,Mic,Play,Search,Square,Trash2 } from 'lucide-react';
+import { ArrowLeft,ArrowUpRight,Compass,GitBranch,Headphones,History,Mic,Play,Search,Square,Trash2 } from 'lucide-react';
 import axios from 'axios';
 import {clock} from './audio';
 import {audioSource} from './playback';
+import Player from './Player';
 import {SavedAnalysis} from './TakeAnalysis';
 import {removeMedia} from './library';
 import {projectCovers} from './projectCover';
@@ -48,39 +49,55 @@ export function Topology({takes,selected,select}){
       <text x="-58" y="13" fontSize="13" fontWeight="600" fill={t.id===selected?'#fffdf1':'#2f362c'}>{t.name.length>17?t.name.slice(0,16)+'…':t.name}</text>
     </g>)}</svg></div>;
 }
-function Repository({project,initial,library,update}){
+function Repository({project,initial}){
   const {takes}=project,[selected,setSelected]=useState(takes.some(t=>t.id===initial)?initial:takes[0]?.id);
-  const [enabled,setEnabled]=useState(library.mixes[project.id]?.ids||takes.slice(0,1).map(t=>t.id)),[playing,setPlaying]=useState(false),[message,setMessage]=useState('');
-  const players=useRef([]),generation=useRef(0),detail=useRef(null);
+  const [enabled,setEnabled]=useState(takes.slice(0,1).map(t=>t.id)),[session,setSession]=useState(null),[message,setMessage]=useState('');
+  const generation=useRef(0),detail=useRef(null),sessionRef=useRef(null);
   const current=takes.find(t=>t.id===selected)||takes[0];
+  const mode=session?.mode||null;
   const navigate=useNavigate();
   function branch(){
     navigate(`/capture?project=${project.id}${current?`&parent=${current.id}`:''}`);
   }
-  function stop(){generation.current++;players.current.forEach(({player,source})=>{player.pause();if(source.temporary)URL.revokeObjectURL(source.url);});players.current=[];setPlaying(false);}
-  useEffect(()=>()=>{generation.current++;players.current.forEach(({player,source})=>{player.pause();if(source.temporary)URL.revokeObjectURL(source.url);});},[]);
-  async function play(ids,mode){
-    stop();const id=generation.current;setMessage('');
+  // The player owns the audio elements; this component owns their object URLs.
+  function release(){
+    const current=sessionRef.current;
+    sessionRef.current=null;
+    current?.tracks.forEach(track=>{if(track.temporary)URL.revokeObjectURL(track.url);});
+  }
+  function stop(){generation.current++;release();setSession(null);setMessage('');}
+  useEffect(()=>()=>{generation.current++;release();},[]);
+  async function play(ids,nextMode){
+    stop();const token=generation.current;
     detail.current?.querySelector('.analysis audio')?.pause();
     try{
+      const tracks=[];
       for(const t of takes.filter(v=>ids.includes(v.id))){
-        const source=await audioSource(t);if(id!==generation.current){if(source.temporary)URL.revokeObjectURL(source.url);return;}
-        const player=new Audio(source.url);players.current.push({player,source});player.volume=1/Math.sqrt(ids.length);
-        player.onended=()=>{if(players.current.every(p=>p.player.ended))stop();};
+        const source=await audioSource(t);
+        if(token!==generation.current){
+          if(source.temporary)URL.revokeObjectURL(source.url);
+          tracks.forEach(track=>{if(track.temporary)URL.revokeObjectURL(track.url);});
+          return;
+        }
+        tracks.push({url:source.url,temporary:!!source.temporary});
       }
-      await Promise.all(players.current.map(p=>p.player.play()));if(id===generation.current)setPlaying(mode);
-    }catch(e){if(id===generation.current){stop();setMessage(e.message||'Playback unavailable.');}}
+      if(token!==generation.current)return;
+      const label=nextMode==='mix'?`${tracks.length} layered ${tracks.length===1?'take':'takes'}`:takes.find(t=>t.id===ids[0])?.name||'Take';
+      const next={key:`${nextMode}-${Date.now()}`,tracks,label,mode:nextMode};
+      sessionRef.current=next;setSession(next);
+    }catch(e){if(token===generation.current)setMessage(e.message||'Playback unavailable.');}
   }
   return <div ref={detail} className="detail-layout"><article className="panel repository"><div className="panel-head"><GitBranch/>Branches<small className="micro">{takes.length} takes</small></div>
     {current?<><div className="graph-label micro">Select a take to inspect its sound</div>
       <Topology takes={takes} selected={selected} select={id=>{if(id!==selected)stop();setSelected(id);}}/>
       <div className="inspect"><div><small className="micro">Selected take</small><h3>{current.name}</h3><p>{[current.key,current.bpm&&`${current.bpm} BPM`,current.duration&&clock(current.duration),current.rate&&`${current.rate/1000} kHz`].filter(Boolean).join(' · ')||'No acoustic metadata'}</p></div>
-        <button className="btn solo-button" onClick={()=>playing==='solo'?stop():play([current.id],'solo')}><span>{playing==='solo'?<Square size={14} fill="currentColor"/>:<Play size={16} fill="currentColor"/>}</span>{playing==='solo'?'Stop full take':'Play full take'}</button>
+        <button className="btn solo-button" onClick={()=>mode==='solo'?stop():play([current.id],'solo')}><span>{mode==='solo'?<Square size={14} fill="currentColor"/>:<Play size={16} fill="currentColor"/>}</span>{mode==='solo'?'Stop full take':'Play full take'}</button>
         <button className="btn" onClick={branch}><GitBranch size={14}/> Add branch</button></div>
+      {session&&<Player key={session.key} tracks={session.tracks} label={session.label} onClose={stop}/>}
       <details className="history"><summary><Headphones size={16}/> Layer mixer</summary><p>Choose which recorded parts to hear together.</p><div className="chips">{takes.map(t=><label className="chip" key={t.id}><input type="checkbox" checked={enabled.includes(t.id)} onChange={()=>{stop();setEnabled(ids=>ids.includes(t.id)?ids.filter(v=>v!==t.id):[...ids,t.id]);}}/>{t.name}</label>)}</div>
-        <div className="actions"><button className="btn" disabled={!enabled.length} onClick={()=>playing==='mix'?stop():play(enabled,'mix')}>{playing==='mix'?<Square size={15}/>:<Play size={15}/>} {playing==='mix'?'Stop mix':'Play layers'}</button><button className="btn" disabled={!enabled.length} onClick={()=>{update(l=>({...l,mixes:{...l.mixes,[project.id]:{ids:enabled,at:new Date().toISOString()}}}));setMessage('Master mix saved in this browser. Original takes preserved.');}}><GitMerge size={15}/> Save master mix</button></div></details>
+        <div className="actions"><button className="btn" disabled={!enabled.length} onClick={()=>mode==='mix'?stop():play(enabled,'mix')}>{mode==='mix'?<Square size={15} fill="currentColor"/>:<Play size={15}/>} {mode==='mix'?'Stop mix':'Play layers'}</button></div></details>
       {message&&<p className="inset" role="status">{message}</p>}
-      <details className="history"><summary><History size={16}/> Version history</summary>{library.mixes[project.id]&&<p><Check size={14}/> Master selection saved · {new Date(library.mixes[project.id].at).toLocaleString()}</p>}{[...takes].reverse().map(t=><p key={t.id}><GitBranch size={14}/> {t.name} · {t.created==='Studio demo'?t.created:new Date(t.created).toLocaleString()}</p>)}</details></>:<div className="inset"><h3>No takes yet</h3><p>Record the root take to start a branch tree.</p><button className="btn" onClick={branch}><Mic size={15}/> Add first take</button></div>}
+      <details className="history"><summary><History size={16}/> Version history</summary>{[...takes].reverse().map(t=><p key={t.id}><GitBranch size={14}/> {t.name} · {t.created==='Studio demo'?t.created:new Date(t.created).toLocaleString()}</p>)}</details></>:<div className="inset"><h3>No takes yet</h3><p>Record the root take to start a branch tree.</p><button className="btn" onClick={branch}><Mic size={15}/> Add first take</button></div>}
   </article>{current&&<SavedAnalysis key={current.id} take={current} onPreview={stop}/>}</div>;
 }
 export default function Dashboard(){
@@ -97,7 +114,7 @@ export default function Dashboard(){
         await axios.delete(`${API_URL}/projects/${project.serverId??project.id.replace(/^account-/,'')}`,{headers:getAuthHeaders()});
         removeRemote?.(project.id);
       }else{
-        update(l=>({...l,projects:l.projects.filter(p=>p.id!==project.id),mixes:Object.fromEntries(Object.entries(l.mixes||{}).filter(([key])=>key!==project.id))}));
+        update(l=>({...l,projects:l.projects.filter(p=>p.id!==project.id)}));
         // Forks and a claimed guest shelf can share an original IndexedDB entry.
         const referenced=new Set();
         for(const key of Object.keys(localStorage).filter(k=>k.startsWith('swarhub:'))){
@@ -113,7 +130,7 @@ export default function Dashboard(){
     }
   }
   if(project)return <section className="work wrap"><Link className="plain back-link" to="/dashboard"><ArrowLeft size={16}/> All projects</Link><h1>{project.title}<span>.</span></h1><p className="intro">{project.remote?'Account repository':project.demo?'Studio arrangement':'Audio repository'} · {project.takes.length} takes</p>
-    <Repository key={`${project.id}-${project.takes.length}`} project={project} initial={query.get('take')} library={library} update={update}/>
+    <Repository key={`${project.id}-${project.takes.length}`} project={project} initial={query.get('take')}/>
     <details className="danger-zone"><summary><Trash2 size={16}/> Project settings</summary><div>
        <p>Deleting <strong>{project.title}</strong> removes its takes {project.remote||cloudOwner?'from your account':'from this browser'}. This cannot be undone.</p>
       {deleteError&&<p role="alert" className="error">{deleteError}</p>}

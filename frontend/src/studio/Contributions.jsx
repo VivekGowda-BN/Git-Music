@@ -5,7 +5,6 @@ export default function Contributions({projects,library,preview}){
   const counts=new Map(),seen=new Set();
   const add=(stamp,id)=>{const date=new Date(stamp);if(!Number.isFinite(+date)||seen.has(id))return;seen.add(id);const k=key(date);counts.set(k,(counts.get(k)||0)+1);};
   projects.forEach(p=>p.takes.forEach(t=>add(t.created,`${p.remote?'account':'local'}:${t.id}`)));
-  Object.entries(library.mixes).forEach(([id,m])=>add(m.at,`mix:${id}`));
   library.applications.forEach(a=>add(a.created,`brief:${a.id}`));
   const today=new Date();today.setHours(0,0,0,0);
   const start=new Date(today);start.setDate(start.getDate()-today.getDay()-7*25);
@@ -22,6 +21,6 @@ export default function Contributions({projects,library,preview}){
     <div className="activity-months">{days.filter((_,i)=>i%7===0).map(({day},i)=><span key={i}>{!i||month(day)!==month(days[(i-1)*7].day)?month(day):''}</span>)}</div>
     <div className="heatmap" aria-label="Daily studio activity">{days.map(({day,n,future})=><span key={key(day)} data-level={Math.min(4,n)} style={{visibility:future?'hidden':'visible'}} title={`${day.toLocaleDateString()}: ${n} contributions`}/>)}</div>
     <div className="heat-key"><span>Less</span>{[0,1,2,3,4].map(n=><i key={n} data-level={n}/>)}<span>More</span></div>
-    <small>{sample?'Sample sessions from the preview artist. Your first saved take starts your own calendar.':'Saved takes, master selections and application drafts count toward your activity.'}</small>
+    <small>{sample?'Sample sessions from the preview artist. Your first saved take starts your own calendar.':'Saved takes and application drafts count toward your activity.'}</small>
   </div></section>;
 }

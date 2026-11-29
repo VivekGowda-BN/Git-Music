@@ -47,7 +47,7 @@ export default function Home(){
   return <>
     <section className="hero wrap home-hero" data-enter>
       <div className="hero-grid"><div className="hero-copy"><h1>Version control<br/>for your <em>sound.</em></h1>
-        <p>Record a song idea, try a different take, and keep both. Your voice memos, stems and finished mixes live in the same project.</p>
+        <p>Record a song idea, try a different take, and keep both. Your voice memos, takes and stems live in the same project.</p>
         <div className="actions"><Link className="btn primary" to="/capture"><Mic size={17}/> Capture an idea</Link><Link className="btn" to="/dashboard">Open dashboard <ArrowRight size={16}/></Link></div>
       </div><ListeningDesk active={owner==='feature'} setOwner={setOwner}/></div>
     </section>

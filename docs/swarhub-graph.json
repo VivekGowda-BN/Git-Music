@@ -61,6 +61,10 @@
       "group": "frontend"
     },
     {
+      "id": "frontend/scripts/testPlayer.mjs",
+      "group": "frontend"
+    },
+    {
       "id": "frontend/scripts/testProfilePhoto.mjs",
       "group": "frontend"
     },
@@ -218,6 +222,10 @@
     },
     {
       "id": "frontend/src/studio/PasswordReset.jsx",
+      "group": "active-frontend"
+    },
+    {
+      "id": "frontend/src/studio/Player.jsx",
       "group": "active-frontend"
     },
     {
@@ -637,6 +645,11 @@
     },
     {
       "from": "frontend/src/studio/Dashboard.jsx",
+      "to": "frontend/src/studio/Player.jsx",
+      "relation": "imports"
+    },
+    {
+      "from": "frontend/src/studio/Dashboard.jsx",
       "to": "frontend/src/studio/TakeAnalysis.jsx",
       "relation": "imports"
     },
@@ -703,6 +716,11 @@
     {
       "from": "frontend/src/studio/playback.js",
       "to": "frontend/src/studio/cloudMedia.js",
+      "relation": "imports"
+    },
+    {
+      "from": "frontend/src/studio/Player.jsx",
+      "to": "frontend/src/studio/audio.js",
       "relation": "imports"
     },
     {
