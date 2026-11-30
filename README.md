@@ -167,7 +167,9 @@ Selecting a take and choosing **Play full take** opens a transport under the tak
 
 ### Profile photo
 
-Open **Profile → Edit profile → Choose photo** to pick an image from your computer. The browser centre-crops it to a square, resizes it to 512 × 512, and re-encodes it as JPEG. Re-encoding removes EXIF metadata, including GPS coordinates. The processed copy is stored with the profile on the device; the original file is never uploaded. JPEG, PNG, WebP, GIF, BMP, and AVIF up to 8 MB are accepted, and the stored image is capped at about 400 KB.
+Open **Profile → Edit profile → Choose photo**, then **Save profile**. The browser crops the image to 512 × 512 and re-encodes it as JPEG, stripping metadata including GPS coordinates. Only the processed copy syncs to your Supabase account. Changing or removing it also updates your other signed-in browsers. Guest photos stay on the device.
+
+Already have a photo from before account photo sync? Open SwarHub once in the browser where you saved it, signed in to the same account. Once uploaded, it appears in other browsers on refresh or focus. This uses the existing private recording bucket; no additional SQL is required.
 
 ### Brand assets
 
@@ -229,7 +231,7 @@ Residual risks to know about:
 - [x] Filter curated opportunities and open the original postings.
 - [x] Create an account, confirm the email, log in, and sign out with Supabase Auth.
 - [x] Reset a forgotten password by email.
-- [x] Upload a profile photo from the computer, cropped and stored locally.
+- [x] Crop a profile photo on-device and sync it privately across signed-in browsers.
 - [x] Isolate accounts, harden uploads and headers, and keep credentials out of Git.
 - [x] Keep recordings with the account across browsers and devices.
 

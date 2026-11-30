@@ -15,6 +15,7 @@ import {ForgotPassword,ResetPassword} from './PasswordReset';
 import {featured} from './featured';
 import {legacyAuth,supabase} from '../lib/supabase';
 import {safePhoto} from './profilePhoto';
+import {nextPhotoVersion,syncPhoto} from './photoSync';
 import {syncRecordings,trackProjectDeletes} from './recordingSync';
 
 const links=[['Feed','/feed'],['Dashboard','/dashboard'],['Capture','/capture'],['Opportunities','/opportunities']];
@@ -66,11 +67,18 @@ function Shell({scope,identity}){
       const snapshot=latest.current;
       setSyncError('');
       try{
-        const result=await syncRecordings(owner,snapshot,controller.signal);
+        const [result,portrait]=await Promise.all([
+          syncRecordings(owner,snapshot,controller.signal),
+          syncPhoto(owner,snapshot,controller.signal).then(value=>({value}),()=>({failed:true})),
+        ]);
         controller.signal.throwIfAborted();
         if(latest.current!==snapshot){queued=true;return;}
+        if(portrait.value){
+          result.library={...result.library,artist:{...result.library.artist,photo:portrait.value.photo},photoVersion:portrait.value.version,pendingPhoto:null};
+        }
         if(JSON.stringify(result.library)!==JSON.stringify(snapshot))store(result.library);
         if(result.error)throw Error(result.error);
+        if(portrait.failed)setSyncError('Your profile photo could not sync. SwarHub will retry automatically.');
       }catch(error){
         if(!controller.signal.aborted)setSyncError(error.code==='PGRST205'||error.code==='42P01'
           ? 'Cloud recording storage isn’t set up yet, so takes stay on this device.'
@@ -109,8 +117,10 @@ function Shell({scope,identity}){
   },[scope]);
   function update(fn){
     const before=latest.current,next=fn(before);
+    const photoChanged=owner&&next.artist.photo!==before.artist.photo;
+    if(photoChanged)next.pendingPhoto=nextPhotoVersion(before.pendingPhoto||before.photoVersion);
     store(owner?trackProjectDeletes(before,next):next);
-    if(next.projects!==before.projects)requestSync.current?.();
+    if(next.projects!==before.projects||photoChanged)requestSync.current?.();
   }
   function removeRemote(id){setRemote(list=>list.filter(p=>p.id!==id));}
   return <><a className="skip" href="#main">Skip to content</a><header className="top glass-nav" onKeyDown={e=>{if(e.key==='Escape')setMenu(false);}}><div className="nav-wrap wrap" onClick={e=>{if(e.target.closest('a'))setMenu(false);}}><Brand/><nav id="main-navigation" aria-label="Main navigation" className={menu?'open':''}>{links.map(([name,path])=><NavLink className={({isActive})=>isActive?'active':''} key={path} to={path}>{({isActive})=><>{isActive&&<motion.i aria-hidden="true" className="nav-highlight" layoutId="nav-active" transition={{duration:reduced?0:.22}}/>}<span>{name}</span></>}</NavLink>)}</nav>

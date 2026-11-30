@@ -285,6 +285,10 @@
       "group": "active-frontend"
     },
     {
+      "id": "frontend/src/studio/photoSync.js",
+      "group": "active-frontend"
+    },
+    {
       "id": "frontend/src/studio/playback.js",
       "group": "active-frontend"
     },
@@ -704,6 +708,16 @@
       "relation": "imports"
     },
     {
+      "from": "frontend/src/studio/photoSync.js",
+      "to": "frontend/src/lib/supabase.js",
+      "relation": "imports"
+    },
+    {
+      "from": "frontend/src/studio/photoSync.js",
+      "to": "frontend/src/studio/profilePhoto.js",
+      "relation": "imports"
+    },
+    {
       "from": "frontend/src/studio/playback.js",
       "to": "frontend/src/lib/api.js",
       "relation": "imports"
@@ -816,6 +830,11 @@
     {
       "from": "frontend/src/studio/Studio.jsx",
       "to": "frontend/src/studio/profilePhoto.js",
+      "relation": "imports"
+    },
+    {
+      "from": "frontend/src/studio/Studio.jsx",
+      "to": "frontend/src/studio/photoSync.js",
       "relation": "imports"
     },
     {
