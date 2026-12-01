@@ -4,6 +4,8 @@
 
 **Live app:** [swarhub.vercel.app](https://swarhub.vercel.app)
 
+**GitHub repository:** [VivekGowda-BN/Swarhub](https://github.com/VivekGowda-BN/Swarhub)
+
 ![SwarHub home page: white treble-clef logo, navigation, “Version control for your sound” headline, and the cassette listening desk](docs/images/swarhub-home.png)
 
 ## Explore the studio

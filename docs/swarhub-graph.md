@@ -4,6 +4,8 @@ Start here for the active application. Follow the relevant edge to its source. D
 
 ## Current handoff
 
+- The GitHub repository, local `origin`, README link, and `Studio.jsx` footer now point to [VivekGowda-BN/Swarhub](https://github.com/VivekGowda-BN/Swarhub). Verified the canonical name and empty topic list with GitHub CLI. No migration is needed for the rename.
+
 - Deployment target: `swarhub.vercel.app`. `frontend/vercel.json` configures Vite, SPA navigation, `/art` caching and security headers; `README.md` documents the production Supabase variables and callback allowlist.
 - The owner confirmed projects sync across production browsers. Profile photos now use that same private bucket with no additional migration. `Studio.jsx` → `photoSync.js` → `recording-audio/<owner>/profile-photo/`: immutable versions hold the sanitized portrait or an empty removal marker. Existing browser-only photos are imported when the account has no remote version. `testRecordingSync.mjs` verifies migration, download, account isolation and removal in isolated Chrome sessions with a simulated storage API. The remaining user step is to revisit the original signed-in browser once.
 - Signed-in projects now follow the account: metadata in `recording_projects`, audio split into 4 MB objects in the private `recording-audio` bucket. `recordingSync.js` pulls, merges, publishes with a `revision` compare-and-swap, and tombstones deletes; `cloudMedia.js` uploads/downloads chunks and caches them in IndexedDB. Sync runs automatically on sign-in, online/focus, project changes, and every 60 s; there is no manual sync button, only an error line if a pass fails.
